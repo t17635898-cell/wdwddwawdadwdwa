@@ -1,0 +1,1504 @@
+--]] Lynoria Nexus.hub for Rivals
+--]] Delta Executor Optimized | Touch Friendly | Performance Improved
+--]] No Key System | Mobile Freeze Fix | Custom ESP | Staff Detector
+
+-- ========================== [ 0. ULTRA ANTI-CHEAT BYPASS (OPTIMIZED) ] ==========================
+pcall(function()
+    local mt = getrawmetatable(game)
+    setreadonly(mt, false)
+    local oldNamecall = mt.__namecall
+    local oldIndex = mt.__index
+
+    mt.__namecall = newcclosure(function(self, ...)
+        local method = getnamecallmethod()
+        if method == "Kick" then return nil end
+        return oldNamecall(self, ...)
+    end)
+
+    mt.__index = newcclosure(function(self, k)
+        if k == "Kick" then return function() end end
+        return oldIndex(self, k)
+    end)
+    setreadonly(mt, true)
+
+    local Players = game:GetService("Players")
+    local LP = Players.LocalPlayer
+    pcall(function() LP.Kick = function() end end)
+
+    pcall(function()
+        local function ProtectCharacter(char)
+            if not char then return end
+            local hrp = char:WaitForChild("HumanoidRootPart", 5)
+            local hum = char:WaitForChild("Humanoid", 5)
+            if not hrp or not hum then return end
+            
+            local mt_hrp = getrawmetatable(hrp)
+            if setreadonly then setreadonly(mt_hrp, false) end
+            local oldHrpIndex = mt_hrp.__index
+            mt_hrp.__index = newcclosure(function(self, k)
+                if k == "Position" or k == "CFrame" then end
+                return oldHrpIndex(self, k)
+            end)
+            if setreadonly then setreadonly(mt_hrp, true) end
+        end
+
+        if LP.Character then ProtectCharacter(LP.Character) end
+        LP.CharacterAdded:Connect(ProtectCharacter)
+    end)
+
+    local ReplicatedStorage = game:GetService("ReplicatedStorage")
+    pcall(function()
+        local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+        if remotes then
+            for _, remote in ipairs(remotes:GetDescendants()) do
+                local name = remote.Name:lower()
+                if remote:IsA("RemoteEvent") and (name:find("report") or name:find("anticheat") or name:find("ban")) then
+                    local oldFire = remote.FireServer
+                    remote.FireServer = newcclosure(function(self, ...)
+                        return nil
+                    end)
+                end
+            end
+        end
+    end)
+end)
+
+-- ========================== [ LIBRARY & UI SETUP ] ==========================
+local repo = "https://raw.githubusercontent.com/mstudio45/LinoriaLib/main/"
+local Library = loadstring(game:HttpGet(repo .. "Library.lua"))()
+local ThemeManager = loadstring(game:HttpGet(repo .. "addons/ThemeManager.lua"))()
+
+local Options = Library.Options
+local Toggles = Library.Toggles
+
+Library.ShowToggleFrameInKeybinds = true
+Library.ShowCustomCursor = true
+Library.NotifySide = "Left"
+
+local Window = Library:CreateWindow({
+    Title = "Lynoria Nexus.hub",
+    Center = true,
+    AutoShow = true,
+    Resizable = true,
+    ShowCustomCursor = true,
+    UnlockMouseWhileOpen = true,
+    NotifySide = "Left",
+    TabPadding = 8,
+    MenuFadeTime = 0.2
+})
+
+-- [ UI 배경 및 로고 완전 삭제 ]
+task.spawn(function()
+    local ui = game:GetService("CoreGui"):FindFirstChild("Linoria")
+    if not ui then ui = game:GetService("CoreGui"):FindFirstChild(Window.Title) end
+    if ui then
+        for _, v in pairs(ui:GetDescendants()) do
+            if v:IsA("ImageLabel") and (v.Name:lower():match("background") or v.Name:lower():match("logo") or v.Name == "WindowBackground") then
+                v:Destroy()
+            end
+        end
+    end
+end)
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Workspace = game:GetService("Workspace")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+local HttpService = game:GetService("HttpService")
+local LP = Players.LocalPlayer
+
+local library_unloaded = false
+local env = getgenv()
+
+local Tabs = {
+    Combat = Window:AddTab("Combat"),
+    Movement = Window:AddTab("Movement"),
+    Visuals = Window:AddTab("Visuals"),
+    Settings = Window:AddTab("Settings"),
+}
+
+-- ========================== [ 1. COMBAT TAB ] ==========================
+local CombatGroup = Tabs.Combat:AddLeftGroupbox("Combat")
+local AutomationGroup = Tabs.Combat:AddLeftGroupbox("Automation")
+
+CombatGroup:AddToggle("TeamCheck", { Text = "Team Check", Default = true, Tooltip = "아군 타겟팅 및 ESP 표시 방지" })
+CombatGroup:AddToggle("UnequipDelay", { Text = "Unequip Delay", Default = true })
+CombatGroup:AddToggle("ProjWallbang", { Text = "Projectile Wallbang", Default = false })
+CombatGroup:AddToggle("BulletWallbang", { Text = "Bullet Wallbang", Default = false })
+CombatGroup:AddToggle("DesyncWallbang", { Text = "Desync Wallbang", Default = false })
+CombatGroup:AddToggle("AntiWeapon", { Text = "Anti-Weapon (No Katana/Shield)", Default = true })
+CombatGroup:AddToggle("KnifeFarm", { Text = "Knife Farm (Auto Backstab)", Default = false })
+CombatGroup:AddToggle("TriggerBot", { Text = "Trigger Bot (Auto Fire)", Default = false })
+
+CombatGroup:AddButton("Run Staff Detector", function()
+    Library:Notify("Running Staff Detector...", 3)
+    xpcall(function()
+        if (game.GameId ~= 6035872082) then return end
+        if shared.StaffDetectorLoading then return end
+        shared.StaffDetectorLoading = true
+        repeat task.wait() until game:IsLoaded()
+        local cloneref = cloneref or function(obj)
+            return obj
+        end
+
+        if autoload == nil then autoload=true end
+        if autoleave == nil then autoleave=false end
+
+        local players = cloneref(game:GetService("Players"))
+        local coregui = gethui() or cloneref(game:GetService("CoreGui"))
+        local TS = game:GetService("TweenService")
+        local TI = TweenInfo.new
+        local http = game:GetService("HttpService")
+        local lp = players.LocalPlayer
+        local groupId = game.CreatorId
+        local notify_sound = nil
+        local CACHE_FILE = "AntiLua/staffcache_" .. groupId .. ".json"
+
+        if game.CreatorType ~= Enum.CreatorType.Group then
+            return
+        end
+
+        task.spawn(function()
+            if not isfile("AntiLua/staffdetect.mp3") then writefile("AntiLua/staffdetect.mp3", tostring(game:HttpGetAsync("https://github.com/Ukrubojvo/api/raw/main/alert.mp3"))) end
+            notify_sound = Instance.new("Sound", workspace)
+            notify_sound.SoundId = getcustomasset("AntiLua/staffdetect.mp3")
+            notify_sound.Volume = 5
+            notify_sound.Looped = true
+        end)
+
+        pcall(function()
+            if not autoload then return end
+            if autoleave then
+                queue_on_teleport([[
+                    pcall(function()
+                        autoload = true;
+                        autoleave = true;
+                        local GitRequests = loadstring(game:HttpGet('https://raw.githubusercontent.com/Ukrubojvo/Roblox-GitRequests/refs/heads/main/GitRequests.lua'))()
+                        local Repo = GitRequests.Repo("Ukrubojvo", "Modules")
+                        loadstring(Repo:getFileContent("StaffDetector.lua"))()
+                    end)
+                ]])
+            else
+                queue_on_teleport([[
+                    pcall(function()
+                        autoload = true;
+                        autoleave = false;
+                        local GitRequests = loadstring(game:HttpGet('https://raw.githubusercontent.com/Ukrubojvo/Roblox-GitRequests/refs/heads/main/GitRequests.lua'))()
+                        local Repo = GitRequests.Repo("Ukrubojvo", "Modules")
+                        loadstring(Repo:getFileContent("StaffDetector.lua"))()
+                    end)
+                ]])
+            end
+        end)
+
+        local function fetchURL(url)
+            local ok, res = pcall(game.HttpGet, game, url)
+            if ok then
+                local data = http:JSONDecode(res)
+                return data
+            end
+            return nil
+        end
+
+        local function loadCachedStaffIds()
+            local cached = {}
+            pcall(function()
+                if isfile(CACHE_FILE) then
+                    local data = http:JSONDecode(readfile(CACHE_FILE))
+                    if type(data) == "table" then
+                        for _, uid in ipairs(data) do
+                            cached[uid] = true
+                        end
+                    end
+                end
+            end)
+            return cached
+        end
+
+        local function saveCachedStaffIds(ids)
+            pcall(function()
+                local list = {}
+                for uid, _ in pairs(ids) do
+                    table.insert(list, uid)
+                end
+                writefile(CACHE_FILE, http:JSONEncode(list))
+            end)
+        end
+
+        local function extractStaffRoleIds(groupId)
+            local url = ("https://groups.roblox.com/v1/groups/%d/roles"):format(groupId)
+            local data = fetchURL(url)
+            local roleIds = {}
+
+            if data and data.roles then
+                for _, r in ipairs(data.roles) do
+                    local name = string.lower(r.name)
+                    if string.find(name, "mod") or string.find(name, "staff") or string.find(name, "contributor") 
+                    or string.find(name, "script") or string.find(name, "build") then
+                        table.insert(roleIds, r.id)
+                    end
+                end
+            end
+            return roleIds
+        end
+
+        local function fetchUsersInRole(groupId, roleId)
+            local cursor = ""
+            local collected = {}
+            while true do
+                local url = string.format("https://groups.roproxy.com/v1/groups/%d/roles/%d/users?limit=100&cursor=%s", groupId, roleId, cursor)
+                local success, response = pcall(function() return game:HttpGet(url) end)
+                if not success or not response then break end
+                local json = http:JSONDecode(response)
+                if json.data and type(json.data) == "table" then
+                    for _, user in ipairs(json.data) do
+                        if user.userId then collected[user.userId] = true end
+                    end
+                end
+                if not json.nextPageCursor or json.nextPageCursor == "" then break end
+                cursor = json.nextPageCursor
+            end
+            return collected
+        end
+
+        local staffRoleIds = extractStaffRoleIds(groupId)
+        local staffUserIds = loadCachedStaffIds()
+
+        local function GetRole(plr, groupId)
+            if plr and typeof(plr) == "Instance" then
+                local method = plr.GetRoleInGroup
+                if typeof(method) == "function" then
+                    return method(plr, groupId)
+                end
+            end
+            return nil
+        end
+
+        local function isStaffRoleName(role)
+            if role and typeof(role) == "string" then
+                local r = string.lower(role)
+                if string.find(r, "mod") or string.find(r, "staff") or string.find(r, "contributor") or string.find(r, "script") or string.find(r, "build") then
+                    return true
+                end
+            end
+            return false
+        end
+
+        local function shortenName(name)
+            if #name > 6 then return string.sub(name, 1, 6) .. "..." end
+            return name
+        end
+
+        local function getStaffInfo()
+            local total = #players:GetPlayers()
+            local staffNames = {}
+            for _, plr in ipairs(players:GetPlayers()) do
+                local role = GetRole(plr, game.CreatorId)
+                if isStaffRoleName(role) then
+                    table.insert(staffNames, shortenName(plr.Name))
+                end
+            end
+            return staffNames, total
+        end
+
+        local function getFriendStaffInfo()
+            local list = {}
+            for _, plr in ipairs(players:GetPlayers()) do
+                local ok, pages = pcall(function() return players:GetFriendsAsync(plr.UserId) end)
+                if ok and pages then
+                    while true do
+                        local page = pages:GetCurrentPage()
+                        for _, friend in ipairs(page) do
+                            if staffUserIds[friend.Id] then
+                                table.insert(list, shortenName(friend.Username))
+                            end
+                        end
+                        if pages.IsFinished then break end
+                        pages:AdvanceToNextPageAsync()
+                    end
+                end
+            end
+            return list
+        end
+
+        local function createLeaveUI(MessageText, OnYes, OnNo)
+            local old = coregui:FindFirstChild("ModAlertLeaveUI")
+            if old then return end
+
+            local Gui = Instance.new("ScreenGui")
+            Gui.Name = "ModAlertLeaveUI"
+            Gui.ResetOnSpawn = false
+            Gui.IgnoreGuiInset = true
+            Gui.DisplayOrder = 2147483647
+            Gui.Parent = coregui
+
+            local Backdrop = Instance.new("Frame")
+            Backdrop.Size = UDim2.new(1, 0, 1, 0)
+            Backdrop.BackgroundColor3 = Color3.fromRGB(0, 0, 0)
+            Backdrop.BackgroundTransparency = 1
+            Backdrop.BorderSizePixel = 0
+            Backdrop.Parent = Gui
+
+            local Container = Instance.new("CanvasGroup")
+            Container.Size = UDim2.new(0, 380, 0, 0)
+            Container.AutomaticSize = Enum.AutomaticSize.Y
+            Container.Position = UDim2.new(0.5, 0, 0.5, 0)
+            Container.AnchorPoint = Vector2.new(0.5, 0.5)
+            Container.BackgroundColor3 = Color3.fromRGB(18, 18, 20)
+            Container.BorderSizePixel = 0
+            Container.GroupTransparency = 1
+            Container.Parent = Gui
+
+            Instance.new("UICorner", Container).CornerRadius = UDim.new(0, 12)
+
+            local Border = Instance.new("UIStroke")
+            Border.Color = Color3.fromRGB(45, 45, 50)
+            Border.Thickness = 1
+            Border.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            Border.Parent = Container
+
+            local Padding = Instance.new("UIPadding")
+            Padding.PaddingTop = UDim.new(0, 24)
+            Padding.PaddingBottom = UDim.new(0, 20)
+            Padding.PaddingLeft = UDim.new(0, 24)
+            Padding.PaddingRight = UDim.new(0, 24)
+            Padding.Parent = Container
+
+            local Layout = Instance.new("UIListLayout")
+            Layout.FillDirection = Enum.FillDirection.Vertical
+            Layout.SortOrder = Enum.SortOrder.LayoutOrder
+            Layout.Padding = UDim.new(0, 14)
+            Layout.Parent = Container
+
+            local Header = Instance.new("Frame")
+            Header.Size = UDim2.new(1, 0, 0, 32)
+            Header.BackgroundTransparency = 1
+            Header.LayoutOrder = 1
+            Header.Parent = Container
+
+            local HeaderLayout = Instance.new("UIListLayout")
+            HeaderLayout.FillDirection = Enum.FillDirection.Horizontal
+            HeaderLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+            HeaderLayout.Padding = UDim.new(0, 10)
+            HeaderLayout.Parent = Header
+
+            local IconFrame = Instance.new("Frame")
+            IconFrame.Size = UDim2.new(0, 32, 0, 32)
+            IconFrame.BackgroundColor3 = Color3.fromRGB(200, 60, 60)
+            IconFrame.BorderSizePixel = 0
+            IconFrame.Parent = Header
+
+            Instance.new("UICorner", IconFrame).CornerRadius = UDim.new(0, 8)
+
+            local IconImage = Instance.new("ImageLabel")
+            IconImage.Size = UDim2.new(0.6, 0, 0.6, 0)
+            IconImage.Position = UDim2.new(0.5, 0, 0.5, 0)
+            IconImage.AnchorPoint = Vector2.new(0.5, 0.5)
+            IconImage.BackgroundTransparency = 1
+            IconImage.Image = "rbxassetid://18797417802"
+            IconImage.ImageColor3 = Color3.new(1, 1, 1)
+            IconImage.Parent = IconFrame
+
+            local Title = Instance.new("TextLabel")
+            Title.Size = UDim2.new(1, -42, 1, 0)
+            Title.BackgroundTransparency = 1
+            Title.Text = "Moderator Detected"
+            Title.TextColor3 = Color3.fromRGB(240, 240, 240)
+            Title.TextSize = 17
+            Title.Font = Enum.Font.GothamBold
+            Title.TextXAlignment = Enum.TextXAlignment.Left
+            Title.Parent = Header
+
+            local Divider = Instance.new("Frame")
+            Divider.Size = UDim2.new(1, 0, 0, 1)
+            Divider.BackgroundColor3 = Color3.fromRGB(40, 40, 45)
+            Divider.BorderSizePixel = 0
+            Divider.LayoutOrder = 2
+            Divider.Parent = Container
+
+            local Message = Instance.new("TextLabel")
+            Message.Size = UDim2.new(1, 0, 0, 0)
+            Message.AutomaticSize = Enum.AutomaticSize.Y
+            Message.BackgroundTransparency = 1
+            Message.Text = MessageText
+            Message.RichText = true
+            Message.TextColor3 = Color3.fromRGB(160, 160, 170)
+            Message.TextSize = 14
+            Message.Font = Enum.Font.Gotham
+            Message.TextWrapped = true
+            Message.TextXAlignment = Enum.TextXAlignment.Left
+            Message.TextYAlignment = Enum.TextYAlignment.Top
+            Message.LayoutOrder = 3
+            Message.Parent = Container
+
+            local ButtonsFrame = Instance.new("Frame")
+            ButtonsFrame.Size = UDim2.new(1, 0, 0, 42)
+            ButtonsFrame.BackgroundTransparency = 1
+            ButtonsFrame.LayoutOrder = 4
+            ButtonsFrame.Parent = Container
+
+            local ButtonLayout = Instance.new("UIListLayout")
+            ButtonLayout.FillDirection = Enum.FillDirection.Horizontal
+            ButtonLayout.HorizontalAlignment = Enum.HorizontalAlignment.Right
+            ButtonLayout.VerticalAlignment = Enum.VerticalAlignment.Center
+            ButtonLayout.Padding = UDim.new(0, 10)
+            ButtonLayout.Parent = ButtonsFrame
+
+            local function CreateButton(Text, BgColor, TextColor)
+                local Btn = Instance.new("TextButton")
+                Btn.Size = UDim2.new(0, 130, 0, 38)
+                Btn.BackgroundColor3 = BgColor
+                Btn.BorderSizePixel = 0
+                Btn.Text = Text
+                Btn.TextColor3 = TextColor
+                Btn.TextSize = 14
+                Btn.Font = Enum.Font.GothamSemibold
+                Btn.Modal = true
+                Btn.AutoButtonColor = false
+                Btn.Parent = ButtonsFrame
+
+                Instance.new("UICorner", Btn).CornerRadius = UDim.new(0, 8)
+
+                Btn.MouseEnter:Connect(function()
+                    TS:Create(Btn, TI(0.15), {
+                        BackgroundColor3 = Color3.fromRGB(
+                            math.min(BgColor.R * 255 + 12, 255),
+                            math.min(BgColor.G * 255 + 12, 255),
+                            math.min(BgColor.B * 255 + 12, 255)
+                        )
+                    }):Play()
+                end)
+
+                Btn.MouseLeave:Connect(function()
+                    TS:Create(Btn, TI(0.15), { BackgroundColor3 = BgColor }):Play()
+                end)
+
+                return Btn
+            end
+
+            local NoBtn  = CreateButton("Stay Here",    Color3.fromRGB(38, 38, 42),  Color3.fromRGB(180, 180, 190))
+            local YesBtn = CreateButton("Leave Server", Color3.fromRGB(185, 50, 50), Color3.fromRGB(255, 255, 255))
+
+            local NoBorder = Instance.new("UIStroke")
+            NoBorder.Color = Color3.fromRGB(55, 55, 62)
+            NoBorder.Thickness = 1
+            NoBorder.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            NoBorder.Parent = NoBtn
+
+            local function FadeOut(callback)
+                TS:Create(Backdrop, TI(0.25), { BackgroundTransparency = 1 }):Play()
+                TS:Create(Container, TI(0.25), { GroupTransparency = 1 }):Play()
+                task.wait(0.25)
+                if callback then callback() end
+                Gui:Destroy()
+            end
+
+            YesBtn.MouseButton1Click:Connect(function() FadeOut(OnYes) end)
+            NoBtn.MouseButton1Click:Connect(function()
+                if notify_sound then notify_sound:Stop() end
+                FadeOut(OnNo)
+            end)
+
+            TS:Create(Backdrop, TI(0.3), { BackgroundTransparency = 0.55 }):Play()
+            TS:Create(Container, TI(0.35, Enum.EasingStyle.Quart, Enum.EasingDirection.Out), {
+                GroupTransparency = 0
+            }):Play()
+
+            return Gui
+        end
+
+        local function showNotification(name, statusText, statusColor, staffNames, friendStaffNames, totalCount, duration)
+            local old = coregui:FindFirstChild("ModAlertNotification")
+            if old then old:Destroy() end
+
+            local screengui = Instance.new("ScreenGui")
+            screengui.Name = name
+            screengui.ResetOnSpawn = false
+            screengui.DisplayOrder = 2147483647
+            screengui.IgnoreGuiInset = true
+            screengui.Parent = coregui
+
+            local canvas = Instance.new("CanvasGroup")
+            canvas.AnchorPoint = Vector2.new(1, 1)
+            canvas.Position = UDim2.new(1, -20, 1, -20)
+            canvas.Size = UDim2.new(0, 280, 0, 0)
+            canvas.AutomaticSize = Enum.AutomaticSize.Y
+            canvas.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+            canvas.BorderSizePixel = 0
+            canvas.BackgroundTransparency = 0.15
+            canvas.Parent = screengui
+
+            local uicorner = Instance.new("UICorner")
+            uicorner.CornerRadius = UDim.new(0, 10)
+            uicorner.Parent = canvas
+
+            local stroke = Instance.new("UIStroke")
+            stroke.Thickness = 1
+            stroke.Color = Color3.fromRGB(90, 90, 90)
+            stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
+            stroke.Parent = canvas
+
+            local listLayout = Instance.new("UIListLayout")
+            listLayout.FillDirection = Enum.FillDirection.Vertical
+            listLayout.SortOrder = Enum.SortOrder.LayoutOrder
+            listLayout.Padding = UDim.new(0, 4)
+            listLayout.Parent = canvas
+
+            local padding = Instance.new("UIPadding")
+            padding.PaddingTop = UDim.new(0, 10)
+            padding.PaddingBottom = UDim.new(0, 12)
+            padding.PaddingLeft = UDim.new(0, 15)
+            padding.PaddingRight = UDim.new(0, 15)
+            padding.Parent = canvas
+
+            local title = Instance.new("TextLabel")
+            title.Text = "Moderator Detector"
+            title.Font = Enum.Font.GothamBold
+            title.TextSize = 18
+            title.TextColor3 = Color3.fromRGB(236, 236, 236)
+            title.BackgroundTransparency = 1
+            title.Size = UDim2.new(1, 0, 0, 24)
+            title.TextXAlignment = Enum.TextXAlignment.Left
+            title.LayoutOrder = 1
+            title.Parent = canvas
+
+            local staffDisplay = #staffNames > 0 and table.concat(staffNames, ", ") or "None"
+            local friendDisplay = #friendStaffNames > 0 and table.concat(friendStaffNames, ", ") or "None"
+
+            local desc = Instance.new("TextLabel")
+            desc.Text = statusText .. "\n<font color=\"rgb(150,150,150)\" size=\"13\">Server Moderators: " .. staffDisplay .. "</font>" .. "\n<font color=\"rgb(150,150,150)\" size=\"13\">Friend Moderators: " .. friendDisplay .. "</font>"
+            desc.RichText = true
+            desc.Font = Enum.Font.Gotham
+            desc.TextSize = 14
+            desc.TextColor3 = statusColor
+            desc.BackgroundTransparency = 1
+            desc.Size = UDim2.new(1, 0, 0, 0)
+            desc.AutomaticSize = Enum.AutomaticSize.Y 
+            desc.TextWrapped = true
+            desc.TextXAlignment = Enum.TextXAlignment.Left
+            desc.TextYAlignment = Enum.TextYAlignment.Top
+            desc.LayoutOrder = 2
+            desc.Parent = canvas
+
+            task.delay(duration, function()
+                pcall(function()
+                    if screengui then
+                        screengui:Destroy()
+                    end
+                end)
+            end)
+        end
+
+        local function runDetection()
+            local staffNames, totalCount = getStaffInfo()
+            local friendStaffNames = getFriendStaffInfo()
+
+            local hasServerStaff = #staffNames > 0
+            local hasFriendStaff = #friendStaffNames > 0
+            local hasDetected = (hasServerStaff or hasFriendStaff)
+
+            local statusText = ""
+            if hasServerStaff then statusText = "Moderators detected!" end
+            if hasFriendStaff then statusText = statusText .. (hasServerStaff and "\n" or "") .. "Staff friends detected!" end
+            if statusText == "" then statusText = "No staff detected." end
+
+            local statusColor = hasDetected and Color3.fromRGB(255, 100, 100) or Color3.fromRGB(255, 255, 255)
+            local duration = hasDetected and 60 or 10
+
+            if hasDetected then
+                if autoleave then
+                    lp:Kick('Leaved!')
+                    return true
+                end
+                task.spawn(function()
+                    if notify_sound then notify_sound:Play() end
+                end)
+                createLeaveUI([[There is a <font color="#FF8888">moderator</font> in this server.<br/>Do you want to leave?]], function()
+                    game:GetService("TeleportService"):Teleport(17625359962)
+                end, nil)
+            end
+
+            showNotification("ModAlertNotification", statusText, statusColor, staffNames, friendStaffNames, totalCount, duration)
+            return hasDetected
+        end
+
+        runDetection()
+
+        task.spawn(function()
+            for _, roleId in ipairs(staffRoleIds) do
+                local users = fetchUsersInRole(groupId, roleId)
+                for uid, _ in pairs(users) do
+                    staffUserIds[uid] = true
+                end
+            end
+            saveCachedStaffIds(staffUserIds)
+            if not coregui:FindFirstChild("ModAlertLeaveUI") then
+                runDetection()
+            end
+        end)
+
+        players.PlayerAdded:Connect(function(plr)
+            plr.CharacterAdded:Wait()
+            local role = GetRole(plr, game.CreatorId)
+            if isStaffRoleName(role) then
+                if not coregui:FindFirstChild("ModAlertLeaveUI") then
+                    runDetection()
+                end
+            end
+        end)
+    end, function() end)
+end)
+
+CombatGroup:AddSlider("InstantHit", { Text = "Instant Projectile (1=Fast, 100=Normal)", Default = 100, Min = 1, Max = 100, Rounding = 0 })
+CombatGroup:AddSlider("RapidFire", { Text = "Rapid Fire (1=Fast, 100=Normal)", Default = 100, Min = 1, Max = 100, Rounding = 0 })
+
+CombatGroup:AddToggle("NoRecoil", { Text = "No Recoil", Default = false })
+CombatGroup:AddToggle("NoSpread", { Text = "No Spread", Default = false })
+
+AutomationGroup:AddToggle("AutoCollect", { Text = "Auto Collect (Health/Ammo)", Default = false })
+
+local FighterController
+pcall(function() FighterController = require(LP.PlayerScripts.Controllers:WaitForChild("FighterController", 10)) end)
+local clientItemModule = require(LP.PlayerScripts.Modules.ClientReplicatedClasses.ClientFighter.ClientItem)
+local GunItem = require(LP.PlayerScripts.Modules.ItemTypes.Gun)
+local Utility = require(ReplicatedStorage.Modules.Utility)
+
+-- 팀 체크 함수 (전역으로 사용)
+local function isSameTeam(player)
+    if not Toggles.TeamCheck or not Toggles.TeamCheck.Value then return false end
+    return player:GetAttribute('TeamID') == LP:GetAttribute('TeamID')
+end
+
+local TargetController = {}
+do 
+    function TargetController:init() 
+        self.active = true; self.target = nil 
+        self.connection = RunService.Heartbeat:Connect(function()
+            if not self.active then return end 
+            self.target = self:GetClosestTarget()            
+        end)
+    end 
+    function TargetController:IsValidTarget(character)
+        local rootPart = character:FindFirstChild('HumanoidRootPart')
+        local head = character:FindFirstChild('Head')
+        local humanoid = character:FindFirstChildWhichIsA('Humanoid')
+        return rootPart and head and humanoid and humanoid.Health > 0 or false 
+    end 
+    function TargetController:GetClosestTarget() 
+        local closestTarget = nil; local maxDistance = math.huge 
+        local mousePos = UserInputService:GetMouseLocation()
+        for _, player in next, Players:GetPlayers() do 
+            if player == LP then continue end 
+            if isSameTeam(player) then continue end 
+            local character = player.Character 
+            if not character or not self:IsValidTarget(character) then continue end 
+            local rootPart = character.HumanoidRootPart 
+            local screenPos, onScreen = Workspace.CurrentCamera:WorldToViewportPoint(rootPart.Position)
+            if not onScreen then continue end 
+            local rootPos = Vector2.new(screenPos.X, screenPos.Y)
+            local targetDist = (mousePos - rootPos).magnitude 
+            if targetDist < maxDistance then maxDistance = targetDist; closestTarget = player end 
+        end 
+        return closestTarget
+    end 
+    TargetController:init()
+end 
+
+local AntiWeapon = {}
+function AntiWeapon:GetWeaponName(targetPlayer)
+    if not targetPlayer then return "" end
+    local viewModels = Workspace:FindFirstChild("ViewModels")
+    if not viewModels then return "" end
+    for _, model in ipairs(viewModels:GetChildren()) do
+        if model:IsA("Model") then
+            local separator = model.Name:find(" - ", 1, true)
+            if separator and model.Name:sub(1, separator - 1) == targetPlayer.Name then
+                return model.Name:sub(separator + 3):lower()
+            end
+        end
+    end
+    return ""
+end
+function AntiWeapon:ShouldAttack(targetPlayer)
+    if not targetPlayer or not targetPlayer.Character then return false end
+    local hum = targetPlayer.Character:FindFirstChild("Humanoid")
+    if not hum or hum.Health <= 0 then return false end
+    local weaponName = self:GetWeaponName(targetPlayer)
+    if weaponName:find("katana", 1, true) or weaponName:find("riot", 1, true) or weaponName:find("shield", 1, true) then return false end
+    return true
+end
+
+local originalInput = clientItemModule.Input
+clientItemModule.Input = function(self, ...)
+    if self and type(self) == "table" and self.Info then
+        if Toggles.NoRecoil.Value then self.Info.ShootRecoil = 0 end
+        if Toggles.NoSpread.Value then self.Info.ShootSpread = 0 end
+        local speedVal = Options.InstantHit.Value
+        self.Info.ProjectileSpeed = (speedVal == 100) and self.Info.ProjectileSpeed or (99999999 / speedVal)
+        local fireVal = Options.RapidFire.Value
+        self.Info.ShootCooldown = (fireVal == 100) and self.Info.ShootCooldown or (fireVal / 100)
+        self.Info.QuickShotCooldown = (fireVal == 100) and self.Info.QuickShotCooldown or (fireVal / 100)
+    end
+    return originalInput(self, ...)
+end
+
+local oldUnequip = GunItem.Unequip
+GunItem.Unequip = function(self, ...)
+    if Toggles.UnequipDelay and Toggles.UnequipDelay.Value then
+        self._shoot_cooldown = 0
+    end
+    return oldUnequip(self, ...)
+end
+
+local recentAttack = { target = nil, time = 0 }
+
+local WallbangController = {}
+do 
+    function WallbangController:init() 
+        self.active = true; self.startShootingRef = GunItem.StartShooting; self.desyncCleanup = nil; self:Start()
+    end 
+    function WallbangController:Start() 
+        self:Stop(); self.active = true 
+        GunItem.StartShooting = function(controller, ...)
+            local result = {self.startShootingRef(controller, ...)}
+            local clientFighter = controller.ClientFighter 
+            if not clientFighter.IsLocalPlayer then return unpack(result) end 
+            local cameraData = result[3]
+            if not cameraData or typeof(cameraData) ~= 'table' then return unpack(result) end 
+            result[4] = true
+            local targetPlayer = TargetController.target
+            if not self.active or not targetPlayer or (targetPlayer and not targetPlayer.Character) then return unpack(result) end 
+            if Toggles.AntiWeapon.Value and not AntiWeapon:ShouldAttack(targetPlayer) then return unpack(result) end
+
+            recentAttack.target = targetPlayer
+            recentAttack.time = tick()
+
+            local useDesync = Toggles.DesyncWallbang.Value
+            local useBulletWb = Toggles.BulletWallbang.Value
+
+            if useDesync then 
+                if env.DesyncController.currentTarget ~= targetPlayer then 
+                    env.DesyncController:Start(targetPlayer)
+                    task.wait(0.1)
+                end 
+                if self.desyncCleanup then task.cancel(self.desyncCleanup) self.desyncCleanup = nil end 
+            end
+
+            if useDesync or useBulletWb then
+                local targetHead = targetPlayer.Character.Head 
+                local targetPos = targetHead.Position; local targetCFrame = targetHead.CFrame 
+                local shootingPos = targetHead.Position - Vector3.new(0, 8, 0)
+                local shootingOffset = targetCFrame:ToObjectSpace(CFrame.new(targetPos + Vector3.new(math.random(), math.random(), math.random())))
+                cameraData[utf8.char(0)] = Utility:EncodeCFrame(CFrame.new(shootingPos, targetPos) * CFrame.Angles(CFrame.lookAt(shootingPos, targetPos):ToOrientation()))
+                cameraData[utf8.char(1)] = Utility:EncodeCFrame(CFrame.new(targetPos) * CFrame.Angles(CFrame.lookAt(shootingPos, targetPos):ToOrientation()))
+                cameraData[utf8.char(2)] = targetHead
+                cameraData[utf8.char(3)] = Utility:EncodeCFrame(shootingOffset)
+            end
+
+            if useDesync then self.desyncCleanup = task.delay(0.15, function() env.DesyncController:Stop() end) end
+            return unpack(result)
+        end 
+    end 
+    function WallbangController:Stop()
+        self.active = false; GunItem.StartShooting = self.startShootingRef 
+        if self.desyncCleanup then task.cancel(self.desyncCleanup) self.desyncCleanup = nil end 
+    end 
+    WallbangController:init() 
+end 
+
+env.DesyncController = {} 
+do 
+    function DesyncController:init() self.active = false; self.connection = nil; self.currentTarget = nil end 
+    function DesyncController:Start(target)
+        self:Stop(); self.active = true 
+        self.connection = RunService.Heartbeat:Connect(function() 
+            if not self.active then return end 
+            local rootPart = LP.Character and LP.Character:FindFirstChild('HumanoidRootPart')
+            if not rootPart then return end 
+            local targetRoot = target and target.Character and target.Character:FindFirstChild('HumanoidRootPart')
+            if not targetRoot then self:Stop() return end 
+            self.currentTarget = target
+            local desyncCFrame = targetRoot.CFrame * CFrame.new(0, 7, -2)
+            local backupCFrame = rootPart.CFrame; local backupVelocity = rootPart.Velocity; local backupRotVelocity = rootPart.RotVelocity 
+            rootPart.CFrame = desyncCFrame 
+            RunService:BindToRenderStep('desync_fallback', 101, function() 
+                rootPart.CFrame = backupCFrame; rootPart.Velocity = backupVelocity; rootPart.RotVelocity = backupRotVelocity 
+                RunService:UnbindFromRenderStep('desync_fallback')
+            end)
+        end) 
+    end 
+    function DesyncController:Stop() self.active = false; self.currentTarget = nil; if self.connection then self.connection:Disconnect() self.connection = nil end end 
+    DesyncController:init()
+end 
+
+local currentTargetHitbox = nil
+task.spawn(function()
+    while task.wait(0.1) do
+        if library_unloaded then break end
+        if not Toggles.ProjWallbang.Value then currentTargetHitbox = nil continue end
+        local targetPlayer = TargetController.target
+        if targetPlayer and targetPlayer.Character then
+             if Toggles.AntiWeapon.Value and not AntiWeapon:ShouldAttack(targetPlayer) then currentTargetHitbox = nil
+             else currentTargetHitbox = targetPlayer.Character:FindFirstChild("HitboxHeadSmall") or targetPlayer.Character:FindFirstChild("HitboxHead") or targetPlayer.Character:FindFirstChild("Head") end
+        else currentTargetHitbox = nil end
+    end
+end)
+
+Workspace.ChildAdded:Connect(function(v)
+    pcall(function()
+        if not Toggles.ProjWallbang.Value then return end
+        local n = v.Name
+        if n == "CoreProjectile" or n == "Slingshot" or n == "Daggers" or n == "Bow" or n == "Paintball Gun" then
+            task.spawn(function()
+                local start = tick()
+                while v and v.Parent and (tick() - start) < 2 do
+                    if Toggles.ProjWallbang.Value and currentTargetHitbox and firetouchinterest then
+                        v.CFrame = currentTargetHitbox.CFrame; v.AssemblyLinearVelocity = Vector3.zero
+                        firetouchinterest(currentTargetHitbox, v, 0); firetouchinterest(currentTargetHitbox, v, 1)
+                    end
+                    task.wait(0.03)
+                end
+            end)
+        end
+    end)
+end)
+
+task.spawn(function()
+    while task.wait(0.1) do
+        if library_unloaded then break end
+        if Toggles.KnifeFarm.Value then
+            local item = FighterController and FighterController:GetFighter(LP) and FighterController:GetFighter(LP).EquippedItem
+            if item and item.Info and (item.Info.Class == "Melee" or item.Info.Type == "Melee") then
+                local targetPlayer = TargetController.target
+                if targetPlayer and targetPlayer.Character and targetPlayer.Character:FindFirstChild("HumanoidRootPart") then
+                    local myChar = LP.Character
+                    local myRoot = myChar and myChar:FindFirstChild("HumanoidRootPart")
+                    local targetRoot = targetPlayer.Character.HumanoidRootPart
+                    if myRoot and targetRoot then
+                        recentAttack.target = targetPlayer
+                        recentAttack.time = tick()
+
+                        local savedCFrame = myRoot.CFrame
+                        myRoot.CFrame = targetRoot.CFrame * CFrame.new(0, 0, 3)
+                        if mouse2click then mouse2click() end
+                        task.wait(0.1)
+                        if myRoot and myRoot.Parent then
+                            myRoot.CFrame = savedCFrame
+                        end
+                        task.wait(0.5)
+                    end
+                end
+            end
+        end
+    end
+end)
+
+task.spawn(function()
+    while task.wait(0.05) do
+        if library_unloaded then break end
+        if Toggles.TriggerBot.Value then
+            if mouse1press and mouse1release then
+                mouse1press()
+                task.wait(0.05)
+                mouse1release()
+            elseif mouse1click then
+                mouse1click()
+            end
+        end
+    end
+end)
+
+task.spawn(function()
+    while task.wait(0.3) do
+        if library_unloaded then break end
+        if Toggles.AutoCollect.Value then
+            local character = LP.Character; if not character then continue end
+            local hrp = character:FindFirstChild("HumanoidRootPart"); if not hrp then continue end
+            local humanoid = character:FindFirstChild("Humanoid")
+            local needsHealth = humanoid and humanoid.Health < humanoid.MaxHealth
+            for _, obj in Workspace:GetChildren() do
+                if obj.Name == "_drop" and obj:IsA("BasePart") then
+                    if (obj:FindFirstChild("Health") and needsHealth) or obj:FindFirstChild("Ammo") then
+                        firetouchinterest(hrp, obj, 0); firetouchinterest(hrp, obj, 1)
+                    end
+                end
+            end
+        end
+    end
+end)
+
+
+-- ========================== [ 2. MOVEMENT TAB ] ==========================
+local VoidGroup = Tabs.Movement:AddLeftGroupbox("Void")
+VoidGroup:AddToggle("Void", { Text = "Enable Void", Default = false })
+VoidGroup:AddSlider("VoidHeight", { Text = "Void Height", Default = 100000, Min = 100, Max = 10000000, Rounding = 0 })
+
+local OrbitGroup = Tabs.Movement:AddRightGroupbox("Orbit")
+OrbitGroup:AddToggle("Orbit", { Text = "Enable Orbit Loop", Default = false })
+OrbitGroup:AddToggle("OrbitTeamCheck", { Text = "Team Check", Default = true })
+OrbitGroup:AddSlider("OrbitRadius", { Text = "Orbit Radius Distance", Default = 50, Min = 0, Max = 10000, Rounding = 0 })
+OrbitGroup:AddSlider("OrbitSpeed", { Text = "Orbit Rotate Speed Rate", Default = 5, Min = 1, Max = 100, Rounding = 1 })
+OrbitGroup:AddDropdown("OrbitTargetMode", { Values = {"Closest", "Farthest", "Random"}, Default = 1, Text = "Target Mode" })
+
+local JumpGroup = Tabs.Movement:AddLeftGroupbox("Jump & Slide")
+JumpGroup:AddToggle("InfDoubleJump", { Text = "Infinite Double Jump", Default = false })
+JumpGroup:AddToggle("ForceDoubleJump", { Text = "Force Double Jump", Default = false })
+JumpGroup:AddSlider("SlideBoost", { Text = "Slide Boost Multiplier", Default = 1, Min = 1, Max = 5, Rounding = 1 })
+
+local MechanicsController = require(LP.PlayerScripts.Controllers.MechanicsController)
+
+task.spawn(function()
+    while task.wait(0.1) do
+        if library_unloaded then break end
+        if Toggles.InfDoubleJump and Toggles.InfDoubleJump.Value then
+            table.clear(MechanicsController._double_jumps_used)
+        end
+        if Toggles.ForceDoubleJump and Toggles.ForceDoubleJump.Value then
+            local item = MechanicsController.LocalFighter and MechanicsController.LocalFighter.EquippedItem
+            if item and item.Info then
+                item.Info.MaxDoubleJumps = 1
+            end
+        end
+    end
+end)
+
+local oldSlide = MechanicsController.Slide
+MechanicsController.Slide = function(self, ...)
+    local mult = Options.SlideBoost.Value
+    if mult > 1.0 then
+        local f = self.LocalFighter
+        if f then
+            local baseSpeed = f:Get("SlidingSpeedMax") or 3
+            if not self._origSlideSpeed then self._origSlideSpeed = baseSpeed end
+            f:Set("SlidingSpeedMax", self._origSlideSpeed * mult)
+        end
+    end
+    return oldSlide(self, ...)
+end
+
+local function gH() local c=LP.Character return c and c:FindFirstChild("HumanoidRootPart") or nil end
+
+local orbitAngle = 0
+task.spawn(function()
+    while task.wait(0.03) do
+        if library_unloaded then break end
+        local h = gH()
+        if h then
+            if Toggles.Void.Value then
+                h.CFrame = h.CFrame + Vector3.new(0, Options.VoidHeight.Value, 0)
+                h.Velocity = Vector3.new(0,0,0)
+            end
+            
+            if Toggles.Orbit.Value then
+                local t = nil; local cD, fD = math.huge, -1; local plrs = {}
+                for _, p in ipairs(Players:GetPlayers()) do
+                    if p ~= LP and p.Character then
+                        if Toggles.OrbitTeamCheck.Value and p:GetAttribute('TeamID') == LP:GetAttribute('TeamID') then continue end
+                        local th, tm = p.Character:FindFirstChild("HumanoidRootPart"), p.Character:FindFirstChild("Humanoid")
+                        if th and tm and tm.Health > 0 then 
+                            table.insert(plrs, {h=th, d=LP:DistanceFromCharacter(th.Position)}) 
+                        end
+                    end
+                end
+                if #plrs > 0 then
+                    local mode = Options.OrbitTargetMode.Value
+                    if mode == "Closest" then
+                        for _, v in ipairs(plrs) do if v.d < cD then cD = v.d; t = v.h end end
+                    elseif mode == "Farthest" then
+                        for _, v in ipairs(plrs) do if v.d > fD then fD = v.d; t = v.h end end
+                    else
+                        t = plrs[math.random(1, #plrs)].h
+                    end
+                    
+                    if t then
+                        orbitAngle = orbitAngle + Options.OrbitSpeed.Value
+                        h.Velocity = Vector3.new(0,0,0)
+                        local targetY = Toggles.Void.Value and h.Position.Y or (t.Position.Y + 2)
+                        h.CFrame = CFrame.new(t.Position.X + math.cos(orbitAngle) * Options.OrbitRadius.Value, targetY, t.Position.Z + math.sin(orbitAngle) * Options.OrbitRadius.Value)
+                    end
+                end
+            end
+        end
+    end
+end)
+
+
+-- ========================== [ 3. VISUALS TAB ] ==========================
+local VisualsGroup = Tabs.Visuals:AddLeftGroupbox("Visuals")
+local UnlockGroup = Tabs.Visuals:AddLeftGroupbox("Unlocker")
+local ModifyGroup = Tabs.Visuals:AddRightGroupbox("Modifiers")
+
+VisualsGroup:AddToggle("ESP", { Text = "Player ESP (Box & Name)", Default = false })
+VisualsGroup:AddToggle("LineESP", { Text = "Line ESP (Target Line)", Default = false })
+VisualsGroup:AddToggle("SubspaceTripmineESP", { Text = "Subspace Tripmine ESP", Default = false })
+VisualsGroup:AddToggle("BulletTracers", { Text = "Bullet Tracers", Default = false }):AddColorPicker("TracerColor", { Default = Color3.new(1, 0, 0), Title = "Tracer Color" })
+VisualsGroup:AddToggle("WeaponESP", { Text = "Weapon ESP", Default = false })
+
+VisualsGroup:AddToggle("DamageNotifier", { Text = "Damage Notifier", Default = true })
+VisualsGroup:AddToggle("NoSmoke", { Text = "No Smoke", Default = true })
+VisualsGroup:AddToggle("AntiFlash", { Text = "Anti-Flashbang", Default = true })
+VisualsGroup:AddToggle("RainbowTracers", { Text = "Rainbow Bullet Tracers", Default = false })
+VisualsGroup:AddToggle("GunSoundReplacer", { Text = "Gun Sound Replacer (Rust)", Default = false })
+
+ModifyGroup:AddSlider("BigViewModel", { Text = "Big ViewModel Multiplier", Default = 1, Min = 1, Max = 3, Rounding = 1 })
+
+-- [ Drawing API 기반 ESP 및 Line ESP 구현 ]
+local ESPObjects = {}
+local function clearAllESP()
+    for p, obj in pairs(ESPObjects) do
+        if obj.Box then obj.Box:Remove() end
+        if obj.Text then obj.Text:Remove() end
+        if obj.Line then obj.Line:Remove() end
+    end
+    ESPObjects = {}
+end
+
+local function setupESPForPlayer(player)
+    if ESPObjects[player] then return end
+    ESPObjects[player] = {
+        Box = Drawing.new("Square"),
+        Text = Drawing.new("Text"),
+        Line = Drawing.new("Line")
+    }
+    ESPObjects[player].Box.Thickness = 1
+    ESPObjects[player].Box.Filled = false
+    ESPObjects[player].Text.Size = 13
+    ESPObjects[player].Text.Center = true
+    ESPObjects[player].Text.Outline = true
+    ESPObjects[player].Line.Thickness = 1
+end
+
+for _, p in ipairs(Players:GetPlayers()) do setupESPForPlayer(p) end
+Players.PlayerAdded:Connect(setupESPForPlayer)
+Players.PlayerRemoving:Connect(function(p)
+    if ESPObjects[p] then
+        if ESPObjects[p].Box then ESPObjects[p].Box:Remove() end
+        if ESPObjects[p].Text then ESPObjects[p].Text:Remove() end
+        if ESPObjects[p].Line then ESPObjects[p].Line:Remove() end
+        ESPObjects[p] = nil
+    end
+end)
+
+task.spawn(function()
+    while task.wait(0.03) do
+        if library_unloaded then clearAllESP() break end
+        if not Toggles.ESP.Value and not Toggles.LineESP.Value then
+            for _, obj in pairs(ESPObjects) do
+                obj.Box.Visible = false
+                obj.Text.Visible = false
+                obj.Line.Visible = false
+            end continue
+        end
+
+        local camera = Workspace.CurrentCamera
+        local viewportSize = camera.ViewportSize
+        local myRoot = LP.Character and LP.Character:FindFirstChild("HumanoidRootPart")
+        local myPos = myRoot and myRoot.Position
+
+        for player, obj in pairs(ESPObjects) do
+            local validESP = false
+            local validLine = false
+
+            if player ~= LP and player.Character then
+                local hum = player.Character:FindFirstChild("Humanoid")
+                local hrp = player.Character:FindFirstChild("HumanoidRootPart")
+                
+                if hum and hrp and hum.Health > 0 then
+                    if not isSameTeam(player) then
+                        local pos, onScreen = camera:WorldToViewportPoint(hrp.Position)
+                        
+                        if Toggles.ESP.Value and onScreen then
+                            local headPos = camera:WorldToViewportPoint(hrp.Position + Vector3.new(0, 3, 0))
+                            local legPos = camera:WorldToViewportPoint(hrp.Position - Vector3.new(0, 3, 0))
+                            local height = math.abs(headPos.Y - legPos.Y)
+                            local width = height / 2
+
+                            obj.Box.Size = Vector2.new(width, height)
+                            obj.Box.Position = Vector2.new(pos.X - width/2, pos.Y - height/2)
+                            obj.Box.Color = Color3.new(1, 0, 0)
+                            obj.Box.Visible = true
+
+                            obj.Text.Text = player.Name .. " (" .. math.floor(hum.Health) .. " HP)"
+                            obj.Text.Position = Vector2.new(pos.X, pos.Y - height/2 - 15)
+                            obj.Text.Color = Color3.new(1, 1, 1)
+                            obj.Text.Visible = true
+                            validESP = true
+                        end
+
+                        if Toggles.LineESP.Value and myPos then
+                            local screenPos, lineOnScreen = camera:WorldToViewportPoint(hrp.Position)
+                            if lineOnScreen then
+                                obj.Line.From = Vector2.new(viewportSize.X/2, viewportSize.Y/2)
+                                obj.Line.To = Vector2.new(screenPos.X, screenPos.Y)
+                                obj.Line.Color = Color3.new(0, 1, 0)
+                                obj.Line.Visible = true
+                                validLine = true
+                            end
+                        end
+                    end
+                end
+            end
+
+            if not validESP then
+                obj.Box.Visible = false
+                obj.Text.Visible = false
+            end
+            if not validLine then
+                obj.Line.Visible = false
+            end
+        end
+    end
+end)
+
+-- [ Damage Notifier ]
+local trackedPlayers = {}
+local function SetupDamageTracking(player)
+    if trackedPlayers[player] then return end
+    trackedPlayers[player] = true
+
+    local function OnCharacterAdded(char)
+        local hum = char:WaitForChild("Humanoid", 5)
+        if not hum then return end
+        
+        local lastHealth = hum.Health
+        hum.HealthChanged:Connect(function(newHealth)
+            if Toggles.DamageNotifier and Toggles.DamageNotifier.Value and newHealth < lastHealth then
+                if recentAttack.target == player and (tick() - recentAttack.time) <= 0.5 then
+                    local dmg = math.floor(lastHealth - newHealth + 0.5)
+                    if dmg > 0 then
+                        Library:Notify("Hit " .. player.Name .. " (-" .. dmg .. " HP)", 1)
+                    end
+                end
+            end
+            lastHealth = newHealth
+        end)
+    end
+
+    if player.Character then task.spawn(OnCharacterAdded, player.Character) end
+    player.CharacterAdded:Connect(OnCharacterAdded)
+end
+
+for _, p in ipairs(Players:GetPlayers()) do SetupDamageTracking(p) end
+Players.PlayerAdded:Connect(SetupDamageTracking)
+
+-- [ No Smoke & Anti Flash Hooks ]
+pcall(function()
+    local SmokeScreen = require(LP.PlayerScripts.Modules.ClientReplicatedClasses.ClientFighter.FighterInterface.SmokeScreen)
+    local oldSmokeUpdate = SmokeScreen.Update
+    SmokeScreen.Update = function(self, ...)
+        if Toggles.NoSmoke and Toggles.NoSmoke.Value then
+            self._smoke_cloud_spring.Target = 0
+            self._smoke_cloud_cover.Transparency = 1
+            if self._smoke_cloud_dof then self._smoke_cloud_dof.Parent = nil end
+            return
+        end
+        return oldSmokeUpdate(self, ...)
+    end
+end)
+
+pcall(function()
+    local SmokeCloud = require(LP.PlayerScripts.Modules.SmokeCloud)
+    local oldCloudUpdate = SmokeCloud.Update
+    SmokeCloud.Update = function(self, ...)
+        if Toggles.NoSmoke and Toggles.NoSmoke.Value then
+            if self.Model then self.Model:Destroy() end
+            return true
+        end
+        return oldCloudUpdate(self, ...)
+    end
+end)
+
+pcall(function()
+    local Flashed = require(LP.PlayerScripts.Modules.ClientReplicatedClasses.ClientFighter.FighterInterface.Flashed)
+    local oldFlash = Flashed.Flash
+    Flashed.Flash = function(self, ...)
+        if Toggles.AntiFlash and Toggles.AntiFlash.Value then
+            return
+        end
+        return oldFlash(self, ...)
+    end
+end)
+
+-- [ Rainbow Tracers Hook ]
+local TracerEffect
+pcall(function() TracerEffect = require(LP.PlayerScripts.Modules.TracerEffect) end)
+
+if TracerEffect and TracerEffect.Play then
+    local oldPlay = TracerEffect.Play
+    TracerEffect.Play = function(self, tracerData, options, meta)
+        if Toggles.RainbowTracers and Toggles.RainbowTracers.Value then
+            local t = tick() * 2
+            local color = Color3.fromHSV(t % 1, 1, 1)
+            local cs = ColorSequence.new(color)
+            options = options or {}
+            options.Color = cs
+            options.EnemyColor = cs
+            options.BeamProperties = { Brightness = 2, LightEmission = 1 }
+        end
+        return oldPlay(self, tracerData, options, meta)
+    end
+end
+
+-- [ Gun Sound Replacer Hook ]
+local soundtochange = "rbxassetid://4764109000"
+local vmPath = LP.PlayerScripts.Modules.ClientReplicatedClasses.ClientFighter.ClientItem.ClientViewModel
+vmPath.ChildAdded:Connect(function(v)
+    if Toggles.GunSoundReplacer and Toggles.GunSoundReplacer.Value then
+        if v:IsA("Sound") and v.SoundId ~= "rbxassetid://16537449730" then
+            v.SoundId = soundtochange
+            v.Pitch = 1
+            v.Volume = 1
+        end
+    end
+end)
+
+-- [ Big ViewModel Hook ]
+local function scaleModelProper(model, multiplier)
+    if not model:IsA("Model") then return end
+    if not model.Name:match("^" .. LP.Name .. " %-% ") then return end
+    if multiplier == 1.0 then
+        if model:GetAttribute("Scaled") then
+            model:SetAttribute("Scaled", nil)
+            for _, part in ipairs(model:GetDescendants()) do
+                if part:IsA("BasePart") then
+                    local origSize = part:GetAttribute("OrigSize")
+                    local origCF = part:GetAttribute("OrigCF")
+                    if origSize and origCF then
+                        part.Size = origSize
+                        part.CFrame = origCF
+                    end
+                end
+            end
+        end
+        return
+    end
+
+    if model:GetAttribute("Scaled") then return end
+    model:SetAttribute("Scaled", true)
+
+    local pivot = model:GetPivot()
+    for _, part in ipairs(model:GetDescendants()) do
+        if part:IsA("BasePart") then
+            local origSize = part:GetAttribute("OrigSize") or part.Size
+            local origCF = part:GetAttribute("OrigCF") or part.CFrame
+
+            part:SetAttribute("OrigSize", origSize)
+            part:SetAttribute("OrigCF", origCF)
+
+            local relative = pivot:ToObjectSpace(origCF)
+            part.Size = origSize * multiplier
+            part.CFrame = pivot * CFrame.new(relative.Position * multiplier) * (relative - relative.Position)
+        end
+    end
+end
+
+local function hookVMFolder(folder)
+    if not folder then return end
+    for _, v in ipairs(folder:GetChildren()) do
+        scaleModelProper(v, Options.BigViewModel.Value)
+    end
+end
+
+Options.BigViewModel:OnChange(function(val)
+    local vm = workspace:FindFirstChild("ViewModels")
+    if vm then
+        for _, model in ipairs(vm:GetChildren()) do
+            scaleModelProper(model, val)
+        end
+    end
+end)
+
+workspace.ChildAdded:Connect(function(c)
+    if c.Name == "ViewModels" then
+        hookVMFolder(c)
+    end
+end)
+local vmExist = workspace:FindFirstChild("ViewModels")
+if vmExist then hookVMFolder(vmExist) end
+
+
+-- [언락 올 코드 적용]
+local unlockAllExecuted = false
+UnlockGroup:AddButton("Unlock All Cosmetics", function()
+    if unlockAllExecuted then Library:Notify("Unlock All already executed!", 3) return end
+    unlockAllExecuted = true
+    Library:Notify("Unlocking All Cosmetics...", 3)
+
+    local player = LP
+    local playerScripts = player.PlayerScripts
+    local controllers = playerScripts.Controllers
+    local EnumLibrary = require(ReplicatedStorage.Modules:WaitForChild("EnumLibrary", 10))
+    if EnumLibrary then EnumLibrary:WaitForEnumBuilder() end
+    local CosmeticLibrary = require(ReplicatedStorage.Modules:WaitForChild("CosmeticLibrary", 10))
+    local ItemLibrary = require(ReplicatedStorage.Modules:WaitForChild("ItemLibrary", 10))
+    local DataController = require(controllers:WaitForChild("PlayerDataController", 10))
+    local equipped, favorites = {}, {}
+    local constructingWeapon, viewingProfile = nil, nil
+
+    local function cloneCosmetic(name, cosmeticType, options)
+        local base = CosmeticLibrary.Cosmetics[name]
+        if not base then return nil end
+        local data = {}
+        for key, value in pairs(base) do data[key] = value end
+        data.Name = name; data.Type = data.Type or cosmeticType; data.Seed = data.Seed or math.random(1, 1000000)
+        if EnumLibrary then
+            local success, enumId = pcall(EnumLibrary.ToEnum, EnumLibrary, name)
+            if success and enumId then data.Enum, data.ObjectID = enumId, data.ObjectID or enumId end
+        end
+        if options then
+            if options.inverted ~= nil then data.Inverted = options.inverted end
+            if options.favoritesOnly ~= nil then data.OnlyUseFavorites = options.favoritesOnly end
+        end
+        return data
+    end
+
+    local function saveConfig()
+        if not writefile then return end
+        pcall(function()
+            local config = {equipped = {}, favorites = favorites}
+            for weapon, cosmetics in pairs(equipped) do
+                config.equipped[weapon] = {}
+                for cosmeticType, cosmeticData in pairs(cosmetics) do
+                    if cosmeticData and cosmeticData.Name then
+                        config.equipped[weapon][cosmeticType] = { name = cosmeticData.Name, seed = cosmeticData.Seed, inverted = cosmeticData.Inverted }
+                    end
+                end
+            end
+            makefolder("unlockall")
+            writefile("unlockall/config.json", HttpService:JSONEncode(config))
+        end)
+    end
+
+    -- SKINS
+    CosmeticLibrary.OwnsCosmeticNormally = function(self, inv, name, w) local c=CosmeticLibrary.Cosmetics[name] return c and c.Type == "Skin" and true or false end
+    CosmeticLibrary.OwnsCosmeticUniversally = function(self, inv, name, w) local c=CosmeticLibrary.Cosmetics[name] return c and c.Type == "Skin" and true or false end
+    CosmeticLibrary.OwnsCosmeticForWeapon = function(self, inv, name, w) local c=CosmeticLibrary.Cosmetics[name] return c and c.Type == "Skin" and true or false end
+
+    local originalOwnsCosmetic = CosmeticLibrary.OwnsCosmetic
+    CosmeticLibrary.OwnsCosmetic = function(self, inv, name, w)
+        if name:find("MISSING_") then return originalOwnsCosmetic(self, inv, name, w) end
+        local c = CosmeticLibrary.Cosmetics[name]
+        if c and c.Type == "Skin" then return true end
+        return originalOwnsCosmetic(self, inv, name, w)
+    end
+
+    local originalGet = DataController.Get
+    DataController.Get = function(self, key)
+        local data = originalGet(self, key)
+        if key == "CosmeticInventory" then
+            local proxy = {}
+            if data then for k, v in pairs(data) do local c=CosmeticLibrary.Cosmetics[k] if c and c.Type == "Skin" then proxy[k] = v end end end
+            return setmetatable(proxy, {__index = function(t, k) local c=CosmeticLibrary.Cosmetics[k] if c and c.Type == "Skin" then return true end return nil end})
+        end
+        if key == "FavoritedCosmetics" then
+            local result = data and table.clone(data) or {}
+            for weapon, favs in pairs(favorites) do
+                result[weapon] = result[weapon] or {}
+                for name, isFav in pairs(favs) do local c=CosmeticLibrary.Cosmetics[name] if c and c.Type == "Skin" then result[weapon][name] = isFav end end
+            end
+            return result
+        end
+        return data
+    end
+
+    local originalGetWeaponData = DataController.GetWeaponData
+    DataController.GetWeaponData = function(self, weaponName)
+        local data = originalGetWeaponData(self, weaponName)
+        if not data then return nil end
+        local merged = {}
+        for key, value in pairs(data) do merged[key] = value end
+        merged.Name = weaponName
+        if equipped[weaponName] then
+            for cosmeticType, cosmeticData in pairs(equipped[weaponName]) do 
+                if cosmeticType == "Skin" then merged[cosmeticType] = cosmeticData end
+            end
+        end
+        return merged
+    end
+
+    local FighterControllerUnl
+    pcall(function() FighterControllerUnl = require(controllers:WaitForChild("FighterController", 10)) end)
+
+    if hookmetamethod then
+        local remotes = ReplicatedStorage:FindFirstChild("Remotes")
+        local dataRemotes = remotes and remotes:FindFirstChild("Data")
+        local equipRemote = dataRemotes and dataRemotes:FindFirstChild("EquipCosmetic")
+        local favoriteRemote = dataRemotes and dataRemotes:FindFirstChild("FavoriteCosmetic")
+        
+        if equipRemote then
+            local oldNamecall
+            oldNamecall = hookmetamethod(game, "__namecall", function(self, ...)
+                if getnamecallmethod() ~= "FireServer" then return oldNamecall(self, ...) end
+                local args = {...}
+                if self == equipRemote then
+                    local weaponName, cosmeticType, cosmeticName, options = args[1], args[2], args[3], args[4] or {}
+                    if cosmeticType ~= "Skin" then return oldNamecall(self, ...) end
+                    if cosmeticName and cosmeticName ~= "None" and cosmeticName ~= "" then
+                        local inventory = DataController:Get("CosmeticInventory")
+                        if inventory and rawget(inventory, cosmeticName) then return oldNamecall(self, ...) end
+                    end
+                    equipped[weaponName] = equipped[weaponName] or {}
+                    if not cosmeticName or cosmeticName == "None" or cosmeticName == "" then
+                        equipped[weaponName][cosmeticType] = nil
+                        if not next(equipped[weaponName]) then equipped[weaponName] = nil end
+                    else
+                        local cloned = cloneCosmetic(cosmeticName, cosmeticType, {inverted = options.IsInverted, favoritesOnly = options.OnlyUseFavorites})
+                        if cloned then equipped[weaponName][cosmeticType] = cloned end
+                    end
+                    task.defer(function() pcall(function() DataController.CurrentData:Replicate("WeaponInventory") end) task.wait(0.2) saveConfig() end)
+                    return
+                end
+                if self == favoriteRemote then
+                    local cosmetic = CosmeticLibrary.Cosmetics[args[2]]
+                    if cosmetic and cosmetic.Type == "Skin" then
+                        favorites[args[1]] = favorites[args[1]] or {}; favorites[args[1]][args[2]] = args[3] or nil; saveConfig()
+                        task.spawn(function() pcall(function() DataController.CurrentData:Replicate("FavoritedCosmetics") end) end)
+                    end
+                    return
+                end
+                return oldNamecall(self, ...)
+            end)
+        end
+    end
+
+    local ClientItem = require(playerScripts.Modules.ClientReplicatedClasses.ClientFighter.ClientItem)
+
+    if ClientItem and ClientItem._CreateViewModel then
+        local originalCreateViewModel = ClientItem._CreateViewModel
+        ClientItem._CreateViewModel = function(self, viewmodelRef)
+            local weaponName = self.Name; local weaponPlayer = self.ClientFighter and self.ClientFighter.Player
+            constructingWeapon = (weaponPlayer == player) and weaponName or nil
+            if weaponPlayer == player and equipped[weaponName] and equipped[weaponName].Skin and viewmodelRef then
+                local dataKey, skinKey, nameKey = self:ToEnum("Data"), self:ToEnum("Skin"), self:ToEnum("Name")
+                if viewmodelRef[dataKey] then viewmodelRef[dataKey][skinKey] = equipped[weaponName].Skin; viewmodelRef[dataKey][nameKey] = equipped[weaponName].Skin.Name
+                elseif viewmodelRef.Data then viewmodelRef.Data.Skin = equipped[weaponName].Skin; viewmodelRef.Data.Name = equipped[weaponName].Skin.Name end
+            end
+            local result = originalCreateViewModel(self, viewmodelRef); constructingWeapon = nil; return result
+        end
+    end
+
+    Library:Notify("Unlock All Cosmetics applied successfully!", 3)
+end)
+
+
+-- ========================== [ 4. SETTINGS TAB ] ==========================
+local SettingsGroup = Tabs.Settings:AddLeftGroupbox("Settings")
+SettingsGroup:AddButton("Unload", function()
+    library_unloaded = true
+    clearAllESP()
+    Library:Unload()
+end)
+SettingsGroup:AddButton("Copy Invite", function()
+    setclipboard("https://discord.gg/XUuGfxPZE")
+end)
+
+ThemeManager:SetLibrary(Library)
+SaveManager:SetLibrary(Library)
+SaveManager:IgnoreThemeSettings()
+SaveManager:SetIgnoreIndexes({ "Keybinds" })
+ThemeManager:SetFolder("LynoriaNexus")
+SaveManager:SetFolder("LynoriaNexus")
+SaveManager:BuildConfigSection(Tabs.Settings)
+ThemeManager:ApplyToTab(Tabs.Settings)
+SaveManager:LoadAutoloadConfig()
